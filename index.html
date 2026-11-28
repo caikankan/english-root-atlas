@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>英语词根地图 · The Root Atlas（25词根 × 191单词）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- 顶部悬浮导航栏 -->
+  <header class="topbar" id="topbar">
+    <div class="brand">
+      <div class="brand-seal" aria-hidden="true">✦</div>
+      <div class="brand-text">
+        <div class="brand-title">
+          <span class="cn">英语词根地图</span>
+          <span class="en">THE ROOT ATLAS</span>
+        </div>
+        <div class="brand-meta" id="brandMeta">25 个词根动作 × 12 组前缀方向 = 191 个核心单词</div>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="M20 20l-3.5-3.5"></path>
+      </svg>
+      <input
+        id="searchInput"
+        type="text"
+        placeholder="搜索单词、词根或中文释义（如 port / 拒绝 / 扔）..."
+        autocomplete="off"
+      />
+      <kbd class="search-kbd">/</kbd>
+      <div class="search-results hidden" id="searchResults"></div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="region-pills" id="regionPills"></div>
+      <button class="btn-tour" id="btnStartTour" title="开启一镜到底自动漫游演示">
+        <span class="tour-dot"></span>
+        <span>一镜到底漫游</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主地图交互视口 -->
+  <main class="viewport" id="viewport">
+    <div class="canvas-stage" id="canvasStage">
+      <!-- SVG 矢量地图层：经纬网、群岛边界、主干航线、词根连线 -->
+      <svg id="mapSvg" width="4240" height="3060" viewBox="0 0 4240 3060" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="gridPattern" width="80" height="80" patternUnits="userSpaceOnUse">
+            <path d="M 80 0 L 0 0 0 80" fill="none" stroke="rgba(28, 36, 48, 0.045)" stroke-width="1" />
+            <circle cx="0" cy="0" r="1.4" fill="rgba(28, 36, 48, 0.14)" />
+          </pattern>
+        </defs>
+        <rect width="4240" height="3060" fill="url(#gridPattern)" />
+        <g id="regionsLayer"></g>
+        <g id="routeLayer"></g>
+        <g id="linksLayer"></g>
+      </svg>
+      <!-- HTML 交互节点层：词根地标站 + 单词节点 -->
+      <div id="nodesLayer" class="nodes-layer"></div>
+    </div>
+
+    <!-- 空状态 / 首次操作轻提示 -->
+    <div class="hint-pill" id="hintPill">
+      滚轮缩放 · 拖拽漫游 · 点击单词看「方向 + 动作」拆解
+    </div>
+  </main>
+
+  <!-- 底部方向前缀筛选栏 -->
+  <aside class="prefix-dock" id="prefixDock">
+    <div class="prefix-dock-label">
+      <span class="formula-tag">公式</span>
+      <span>前缀方向</span>
+      <span class="plus">+</span>
+      <span>词根动作</span>
+      <span class="eq">=</span>
+      <span>单词</span>
+    </div>
+    <div class="prefix-list" id="prefixList"></div>
+    <button class="btn-reset-filter hidden" id="btnResetFilter">清除筛选</button>
+  </aside>
+
+  <!-- 右下角缩放控件 + 实时小地图 -->
+  <aside class="controls-cluster" id="controlsCluster">
+    <div class="minimap-card">
+      <div class="minimap-header">
+        <span>ATLAS MINIMAP</span>
+        <span id="zoomReadout">100%</span>
+      </div>
+      <div class="minimap-box" id="minimapBox">
+        <canvas id="minimapCanvas" width="206" height="139"></canvas>
+        <div class="minimap-viewport" id="minimapViewport"></div>
+      </div>
+    </div>
+    <div class="zoom-bar">
+      <button id="btnZoomIn" title="放大 (+)">+</button>
+      <button id="btnZoomOut" title="缩小 (-)">−</button>
+      <button id="btnFitAll" title="全景总览 (0)">全景</button>
+    </div>
+  </aside>
+
+  <!-- 右侧单词 / 词根拆解抽屉 -->
+  <aside class="inspector hidden" id="inspector" aria-label="单词拆解面板">
+    <button class="inspector-close" id="btnCloseInspector" title="关闭 (Esc)">✕</button>
+    <div class="inspector-body" id="inspectorBody"></div>
+  </aside>
+
+  <!-- 🎬 一镜到底自动漫游 HUD -->
+  <div class="tour-hud hidden" id="tourHud">
+    <div class="tour-topbar">
+      <div class="tour-badge">
+        <span class="rec-dot"></span>
+        <span>CINEMATIC TOUR · 一镜到底漫游</span>
+      </div>
+      <div class="tour-progress-wrap">
+        <div class="tour-progress-bar" id="tourProgressBar"></div>
+      </div>
+      <div class="tour-controls">
+        <button id="btnTourPrev" title="上一站">◀</button>
+        <button id="btnTourPlayPause" title="暂停/继续">暂停</button>
+        <button id="btnTourNext" title="下一站">▶</button>
+        <button id="btnTourSpeed" title="切换速度">1.0x</button>
+        <button id="btnTourVoice" title="开启/关闭英文朗读">🔊 朗读: 开</button>
+        <button id="btnTourExit" class="btn-exit">退出漫游</button>
+      </div>
+    </div>
+
+    <div class="tour-subtitle-card" id="tourSubtitleCard">
+      <div class="tour-step-meta" id="tourStepMeta">第 1 / 25 站 · 感官与表达群岛</div>
+      <div class="tour-formula-line" id="tourFormulaLine"></div>
+      <div class="tour-caption" id="tourCaption"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
